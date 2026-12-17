@@ -100,7 +100,14 @@ let SimpleMessage = GObject.registerClass(
             // Add message to panel
             this._idleSourceId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
                 this._idleSourceId = 0;
-                this._moveMessage();
+                // Register in Main.panel.statusArea, so that other extensions
+                // (e.g. Top Bar Organizer) can find and manage this item
+                Main.panel.addToStatusArea(
+                    "simpleMessage",
+                    this,
+                    this.message_position,
+                    ["left", "center", "right"][this.message_alignment],
+                );
                 return GLib.SOURCE_REMOVE;
             });
 
@@ -161,9 +168,15 @@ let SimpleMessage = GObject.registerClass(
         }
 
         _moveMessage() {
-            this.get_parent()?.remove_child(this);
             this.message_alignment = this._settings.get_int("panel-alignment");
             this.message_position = this._settings.get_int("panel-position");
+            // Not added to the panel yet: the idle callback will use these values
+            if (this._idleSourceId) {
+                return;
+            }
+            // Move the container, not the button itself: the panel (and other
+            // extensions) expect the button to stay inside its container
+            this.container.get_parent()?.remove_child(this.container);
 
             // Allows easily addressable boxes
             let boxes = {
@@ -173,7 +186,7 @@ let SimpleMessage = GObject.registerClass(
             };
             // Insert at new location
             boxes[this.message_alignment].insert_child_at_index(
-                this,
+                this.container,
                 this.message_position,
             );
         }
